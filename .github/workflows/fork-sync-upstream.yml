@@ -1,0 +1,40 @@
+# Keep this fork's main branch in sync with tldr-pages/tldr.
+# Uses GitHub's official "Sync fork" API (POST /repos/{owner}/{repo}/merge-upstream).
+#
+# Note: if upstream changes files under .github/workflows/, the default GITHUB_TOKEN
+# is not allowed to push them. Add a repository secret named SYNC_TOKEN
+# (fine-grained PAT for this repo with "Contents: write" + "Workflows: write")
+# to make the sync robust; otherwise the default token is used.
+
+name: Sync fork with upstream
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # daily, 02:17 UTC (10:17 Beijing time)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == '11010tianyi/aitldr'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge upstream into main
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          result=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/merge-upstream" -f branch=main)
+          echo "$result"
+          {
+            echo "### Fork sync result"
+            echo '```json'
+            echo "$result"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
